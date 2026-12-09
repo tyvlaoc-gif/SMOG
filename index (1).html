@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMOG | Island Explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#20334e,#030712);color:#e8f1ff;font:15px system-ui}canvas{display:block}#status{position:fixed;top:20px;left:20px;pointer-events:none}#hint{position:fixed;bottom:20px;left:0;right:0;text-align:center;pointer-events:none;color:#aabbd0}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="status">Loading island…</div><div id="hint">Drag to rotate · Scroll to zoom · Right-drag to pan</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.01,10000);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.maxPolarAngle=Math.PI/2-.005;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a94a0,2));
+const sun=new THREE.DirectionalLight(0xffffff,3);
+sun.position.set(30,60,40);scene.add(sun);
+const status=document.getElementById('status');
+new GLTFLoader().load('./map.glb',gltf=>{
+ const model=gltf.scene;scene.add(model);
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model);
+ const center=bounds.getCenter(new THREE.Vector3());
+ const sphere=bounds.getBoundingSphere(new THREE.Sphere());
+ const radius=Math.max(sphere.radius,.01);
+ const vf=THREE.MathUtils.degToRad(camera.fov/2);
+ const hf=Math.atan(Math.tan(vf)*camera.aspect);
+ const distance=radius/Math.sin(Math.min(vf,hf))*1.12;
+ camera.position.copy(center).add(new THREE.Vector3(1,.8,1).normalize().multiplyScalar(distance));
+ camera.near=Math.max(radius/100000,.0001);camera.far=radius*100+distance;camera.updateProjectionMatrix();
+ controls.target.copy(center);controls.minDistance=radius*.001;controls.maxDistance=distance*4;controls.update();
+ status.textContent='SMOG | Island Explorer';
+},undefined,error=>{console.error(error);status.textContent='Could not load map.glb. Check its filename and location.';});
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>
